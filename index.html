@@ -101,6 +101,16 @@ td{padding:8px 8px 8px 0;border-top:1px solid var(--mist);font-variant-numeric:t
 .qitem+.qitem{border-top:1px solid var(--mist);margin-top:18px;padding-top:18px}
 .qtext{font-size:17px;line-height:1.6;white-space:pre-line;margin-top:6px}
 .qhead{font-size:14px}
+/* Part 5: bài học ngữ pháp */
+.seg{display:flex;gap:6px;background:var(--bg);padding:5px;border-radius:14px;margin-top:14px}
+.seg button{flex:1;border:0;background:none;padding:10px;border-radius:10px;font:inherit;font-weight:700;color:var(--muted);cursor:pointer;min-height:44px}
+.seg button.on{background:var(--card);color:var(--indigo-d);box-shadow:0 1px 4px rgba(20,26,60,.12)}
+.lesson ul{margin:6px 0 12px;padding-left:20px}
+.lesson li{margin:4px 0}
+.exline{background:var(--bg);border-radius:10px;padding:8px 12px;margin:6px 0}
+.exline span{display:block;color:var(--muted);font-size:14px}
+.sample{border-top:1px solid var(--mist);padding-top:14px;margin-top:14px}
+.sample ol{list-style:upper-alpha;margin:8px 0;padding-left:26px}
 .ring{--p:0;--c:var(--indigo);width:124px;height:124px;border-radius:50%;background:conic-gradient(var(--c) calc(var(--p)*1%),var(--mist) 0);display:grid;place-items:center;position:relative;margin:4px 0 12px}
 .ring::before{content:"";position:absolute;inset:11px;background:var(--card);border-radius:50%}
 .ring b{position:relative;font-size:30px;font-weight:800;color:var(--ink);letter-spacing:-.03em}
@@ -132,6 +142,7 @@ td{padding:8px 8px 8px 0;border-top:1px solid var(--mist);font-variant-numeric:t
 <div id="tabs"></div>
 
 <script src="vocab.js"></script>
+<script src="grammar.js"></script>
 <script>
 /* =========================================================
    DỮ LIỆU
@@ -651,7 +662,7 @@ function orderSets(qs){ return shuffle(groupSets(qs)).flat(); }
 /* Toàn bộ câu hỏi của một Part: có sẵn trong file + từ Supabase */
 function poolFor(n){
   const label = 'Part ' + n;
-  const local = n === 5 ? GRAMMAR : n <= 4 ? LISTEN_QS.filter(q => q.part === label) : READING_QS.filter(q => q.part === label);
+  const local = n === 5 ? [...GRAMMAR, ...allTopicQs()] : n <= 4 ? LISTEN_QS.filter(q => q.part === label) : READING_QS.filter(q => q.part === label);
   const pk = packQs().filter(q => q.partNo === n).map(q => ({...q, audio: q.audio || transcriptToAudio(n, q.ts)}));
   return [...local, ...DB_QS.filter(q => q.partNo === n), ...pk].map(q => normQ({...q, partNo: n}));
 }
@@ -1358,7 +1369,113 @@ function finishQ(){
 /* =========================================================
    CÁC CHẾ ĐỘ LUYỆN
    ========================================================= */
-function grammarQuiz(){ startQuiz('Ngữ pháp', GRAMMAR, 'quiz', 'grammar', false, 0, grammarQuiz); }
+/* ---- Part 5: kiến thức theo chủ đề (grammar.js) và bài test ---- */
+const G_TOPICS = (typeof GRAMMAR_TOPICS !== 'undefined' && Array.isArray(GRAMMAR_TOPICS)) ? GRAMMAR_TOPICS : [];
+const topicById = id => G_TOPICS.find(t => t.id === id);
+const topicQs = t => t.qs.map(x => ({q: x[0], o: x[1], a: 0, e: x[2], qtype: t.qtype, topic: t.id, partNo: 5}));
+const allTopicQs = () => G_TOPICS.flatMap(topicQs);
+const topicLabel = t => (t.kind === 'part5' ? '[Part 5] ' : '[Grammar] ') + t.title;
+let gtab = 'learn', gtopic = G_TOPICS.length ? G_TOPICS[0].id : '';
+function gTopicStats(t){
+  let done = 0, seen = 0, wrong = 0;
+  topicQs(t).forEach(q => { const s = S.qstats[qkey(q)]; if (s && s.seen) { done++; seen += s.seen; wrong += s.wrong; } });
+  return {done, total: t.qs.length, acc: seen ? Math.round((seen - wrong) / seen * 100) : null};
+}
+function setGtab(t){ gtab = t; grammarView(); }
+function openTopic(id){ if (topicById(id)) { gtopic = id; route('gtopic'); } }
+function gTopicRow(t){
+  const st = gTopicStats(t);
+  const info = st.done ? `Đã làm ${st.done}/${st.total} câu · đúng ${st.acc}%` : `${st.total} câu luyện tập · chưa làm`;
+  return `<div class="task"><div class="t"><b>${esc(t.title)}</b><span>${esc(info)}</span>
+    <div class="bar" style="margin-top:6px;max-width:260px"><div style="width:${st.done / st.total * 100}%"></div></div></div>
+    <button class="btn alt" onclick="openTopic('${esc(t.id)}')">Học</button></div>`;
+}
+function grammarView(){
+  const learned = G_TOPICS.filter(t => gTopicStats(t).done).length;
+  const head = `<div class="card"><h2>Part 5 · Hoàn thành câu</h2>
+    <p class="muted">Học kiến thức theo chủ đề, xem bài tập mẫu có phân tích, rồi làm bài test để kiểm tra.</p>
+    <div class="stats"><div class="stat"><b>${learned}/${G_TOPICS.length}</b><span>Chủ đề đã luyện</span></div>
+      <div class="stat"><b>${esc(partAccuracy(5) === 'chưa làm' ? '—' : partAccuracy(5).split(' ')[0])}</b><span>Độ chính xác Part 5</span></div>
+      <div class="stat"><b>${poolFor(5).length}</b><span>Câu trong ngân hàng</span></div></div>
+    <div class="seg" role="tablist"><button role="tab" class="${gtab === 'learn' ? 'on' : ''}" onclick="setGtab('learn')">📘 Kiến thức + bài tập mẫu</button>
+      <button role="tab" class="${gtab === 'test' ? 'on' : ''}" onclick="setGtab('test')">📝 Bài test</button></div></div>`;
+  let body;
+  if (!G_TOPICS.length) body = '<div class="card"><p>Chưa tải được file grammar.js. Hãy để grammar.js cùng thư mục với index.html.</p><button class="btn" onclick="grammarQuiz()">Luyện tổng hợp</button></div>';
+  else if (gtab === 'learn') {
+    const g = G_TOPICS.filter(t => t.kind !== 'part5'), p = G_TOPICS.filter(t => t.kind === 'part5');
+    body = `<div class="card"><h3 style="margin-top:0">Ngữ pháp (${g.length} chủ đề)</h3>${g.map(gTopicRow).join('')}</div>
+      <div class="card"><h3 style="margin-top:0">Chiến lược theo dạng câu Part 5</h3>${p.map(gTopicRow).join('')}</div>`;
+  } else {
+    const opts = G_TOPICS.map(t => `<option value="${esc(t.id)}"${t.id === gtopic ? ' selected' : ''}>${esc(topicLabel(t))}</option>`).join('');
+    const recent = S.history.filter(h => h.name.startsWith('Bài test · ')).slice(0, 8);
+    const wrongN = p5Wrong().length;
+    body = `<div class="card"><h3 style="margin-top:0">Bài test tổng hợp</h3>
+      <p class="muted">Chấm điểm khi nộp bài hoặc hết giờ. Câu hỏi lấy ngẫu nhiên từ toàn bộ ngân hàng Part 5.</p>
+      <div class="task"><div class="t"><b>Test nhanh</b><span>10 câu · 6 phút</span></div><button class="btn" onclick="p5Test('quick')">Bắt đầu</button></div>
+      <div class="task"><div class="t"><b>Test ngữ pháp</b><span>20 câu từ 13 chủ đề ngữ pháp · 12 phút</span></div><button class="btn" onclick="p5Test('grammar')">Bắt đầu</button></div>
+      <div class="task"><div class="t"><b>Test Part 5 đầy đủ</b><span>30 câu như đề thật · 15 phút</span></div><button class="btn" onclick="p5Test('full')">Bắt đầu</button></div>
+      <div class="task"><div class="t"><b>Ôn câu đã sai</b><span>${wrongN ? wrongN + ' câu còn yếu · có giải thích ngay' : 'Chưa có câu sai'}</span></div><button class="btn alt" onclick="p5Retry()"${wrongN ? '' : ' disabled'}>Ôn lại</button></div></div>
+    <div class="card"><h3 style="margin-top:0">Bài test theo chủ đề</h3>
+      <p class="muted">10 câu · 6 phút cho một chủ đề.</p>
+      <select id="gsel" style="width:100%;padding:10px;font-size:15px" onchange="gtopic = this.value">${opts}</select>
+      <div style="margin-top:10px"><button class="btn" onclick="topicTest(document.getElementById('gsel').value || gtopic)">Bắt đầu</button></div></div>
+    <div class="card"><h3 style="margin-top:0">Kết quả gần đây</h3>${recent.length
+      ? '<table style="width:100%"><tr><th>Bài</th><th>Điểm</th><th>Ngày</th></tr>' + recent.map(h => `<tr><td>${esc(h.name.slice(11))}</td><td>${esc(h.score)} (${h.pct}%)</td><td class="muted">${esc(h.date)}</td></tr>`).join('') + '</table>'
+      : '<p class="muted">Chưa làm bài test nào.</p>'}</div>`;
+  }
+  app.innerHTML = head + body;
+}
+function topicView(){
+  const t = topicById(gtopic);
+  if (!t) return grammarView();
+  const i = G_TOPICS.indexOf(t), prev = G_TOPICS[i - 1], next = G_TOPICS[i + 1];
+  const st = gTopicStats(t);
+  const actions = `<button class="btn" onclick="topicPractice('${esc(t.id)}')">Luyện tập ${t.qs.length} câu</button>
+    <button class="btn alt" onclick="topicTest('${esc(t.id)}')">Bài test chủ đề (6 phút)</button>`;
+  const secs = (t.sec || []).map(s => `<h3>${esc(s.h)}</h3>${s.d ? `<p>${esc(s.d)}</p>` : ''}
+    ${(s.r || []).length ? '<ul>' + s.r.map(r => `<li>${esc(r)}</li>`).join('') + '</ul>' : ''}
+    ${(s.ex || []).map(e => `<div class="exline">${esc(e[0])}<span>${esc(e[1] || '')}</span></div>`).join('')}`).join('');
+  const samples = (t.samples || []).map((x, k) => `<div class="sample"><b>Ví dụ ${k + 1}.</b> ${esc(x[0])}
+    <ol>${x[1].map(o => `<li>${esc(o)}</li>`).join('')}</ol>
+    <details><summary>Xem đáp án và phân tích</summary><div class="exp"><b>Đáp án ${'ABCD'[x[2]]}. ${esc(x[1][x[2]])}</b><br>${esc(x[3])}</div></details></div>`).join('');
+  app.innerHTML = `<button class="btn alt" onclick="route('grammar')">← Part 5</button>
+    <div class="card" style="margin-top:8px"><span class="tag">${t.kind === 'part5' ? 'Part 5' : 'Grammar'}</span>
+      <h2 style="margin-top:8px">${esc(t.title)}</h2><p>${esc(t.intro)}</p>
+      <p class="muted">${st.done ? `Đã làm ${st.done}/${st.total} câu · đúng ${st.acc}%` : 'Chưa luyện chủ đề này.'}</p>${actions}</div>
+    <div class="card lesson"><h3 style="margin-top:0">📘 Kiến thức</h3>${secs}</div>
+    <div class="card lesson"><h3 style="margin-top:0">💡 Mẹo làm bài</h3><ul>${(t.tips || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>
+    <div class="card"><h3 style="margin-top:0">✍️ Bài tập mẫu</h3><p class="muted">Tự chọn đáp án trước, sau đó mở phần phân tích.</p>${samples}</div>
+    <div class="card">${actions}
+      <div style="display:flex;justify-content:space-between;gap:8px;margin-top:10px;flex-wrap:wrap">
+        ${prev ? `<button class="btn alt" onclick="openTopic('${esc(prev.id)}')">← ${esc(prev.title)}</button>` : '<span></span>'}
+        ${next ? `<button class="btn alt" onclick="openTopic('${esc(next.id)}')">${esc(next.title)} →</button>` : ''}</div></div>`;
+}
+function topicPractice(id){
+  const t = topicById(id); if (!t) return route('grammar');
+  gtopic = id;
+  startQuiz('Luyện tập · ' + t.title, topicQs(t), 'quiz', 'gtopic', false, 0, () => topicPractice(id));
+}
+function topicTest(id){
+  const t = topicById(id); if (!t) return route('grammar');
+  gtopic = id;
+  startQuiz('Bài test · ' + t.title, topicQs(t), 'quiz', 'gtopic', true, 6, () => topicTest(id));
+}
+const P5_TESTS = {quick: ['Test nhanh', 10, 6], grammar: ['Test ngữ pháp', 20, 12], full: ['Test Part 5 đầy đủ', 30, 15]};
+function p5Test(kind){
+  const [name, n, min] = P5_TESTS[kind] || P5_TESTS.quick;
+  const pool = kind === 'grammar' ? G_TOPICS.filter(t => t.kind !== 'part5').flatMap(topicQs) : poolFor(5);
+  if (!pool.length) return alert('Chưa có câu hỏi.');
+  startQuiz('Bài test · ' + name, shuffle(pool).slice(0, n), 'quiz', 'grammar', true, min, () => p5Test(kind));
+}
+function p5Wrong(){
+  return poolFor(5).filter(q => { const s = S.qstats[qkey(q)]; return s && s.wrong > 0 && s.streak < 2; });
+}
+function p5Retry(){
+  const qs = p5Wrong();
+  if (!qs.length) return alert('Chưa có câu sai nào cần ôn.');
+  startQuiz('Ôn câu sai Part 5', prioritise(qs).slice(0, 20), 'quiz', 'grammar', false, 0, p5Retry);
+}
+function grammarQuiz(){ startQuiz('Ngữ pháp', prioritise(poolFor(5)).slice(0, 20), 'quiz', 'grammar', false, 0, grammarQuiz); }
 function readingQuiz(){ startQuiz('Đọc hiểu', READING_QS, 'reading', 'reading', false, 0, readingQuiz, {keepSets: true}); }
 function listenQuiz(){
   startQuiz('Nghe', [1,2,3,4].flatMap(poolFor), 'lq', 'listen', false, 0, listenQuiz,
@@ -1586,7 +1703,7 @@ function partsView(){
 let vpart = 'p1';
 function setPart(id){ vpart = id; partsView(); }
 
-const SECTIONS = {home:homeView, vocab:vocabView, grammar:grammarQuiz, reading:readingQuiz,
+const SECTIONS = {home:homeView, vocab:vocabView, grammar:grammarView, gtopic:topicView, reading:readingQuiz,
                   listen:listenView, dictation:dictView, mock:mockTest, fulltest:fullTestView, analysis:analysisView, content:contentView, parts:partsView, ai:chatView};
 
 /* =========================================================
@@ -1821,7 +1938,7 @@ function route(id){
   if (window.speechSynthesis) speechSynthesis.cancel();
   toggleMenu(false);
   SECTIONS[id]();
-  renderNav(id);
+  renderNav(id === 'gtopic' ? 'grammar' : id);
   window.scrollTo(0,0);
 }
 /* =========================================================

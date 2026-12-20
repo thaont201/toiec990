@@ -9,6 +9,7 @@ alert(){},confirm(){return true},speechSynthesis:{cancel(){},speak(){},getVoices
 sb.window=sb;sb.window.scrollTo=()=>{};sb.window.addEventListener=()=>{};
 const ctx=vm.createContext(sb);
 vm.runInContext(fs.readFileSync(R+'/vocab.js','utf8'),ctx);
+vm.runInContext(fs.readFileSync(R+'/grammar.js','utf8'),ctx);
 vm.runInContext(fs.readFileSync(R+'/index.html','utf8').match(/<script>([\s\S]*?)<\/script>/)[1],ctx);
 let bad=0;
 for (const r of ['home','vocab','grammar','reading','listen','dictation','mock','fulltest','analysis','parts','content','ai']) {
